@@ -176,6 +176,7 @@ def main() -> None:
             vx *= -1
         if not tate:  # 縦方向のはみ出し判定
             vy *= -1
+        current_xy = (vx, vy)  # 速度を反映
         screen.blit(bb_img, bb_rct) # 爆弾の描画
         if kk_rct.colliderect(bb_rct):  # こうかとんと爆弾の衝突判定
             game_over(screen)  # ゲームオーバー画面を表示
