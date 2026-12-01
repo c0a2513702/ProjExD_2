@@ -2,6 +2,7 @@ import os
 import sys
 import random
 import time
+import math
 import pygame as pg
 
 
@@ -17,7 +18,7 @@ DELTA = {
 }
 
 
-def check_bound(rct) -> tuple[bool, bool]:
+def check_bound(rct: pg.Rect) -> tuple[bool, bool]:
     """
     引数：こうかとんRect or 爆弾Rect
     戻り値：横方向・縦方向の真理値タプル（True：画面内/False：画面外）
@@ -34,11 +35,13 @@ def check_bound(rct) -> tuple[bool, bool]:
 def game_over(screen: pg.Surface) -> None:
     """
     ゲームオーバー画面を表示する関数
+    引数：画面Surface
+    返り値：なし
     """
     gameover_img = pg.Surface((WIDTH, HEIGHT))  # ゲームオーバー画面のSurfaceを作成
     gameover_img.fill((0, 0, 0))  # 黒で塗りつぶす
     gameover_img.set_alpha(128)  # 半透明に設定
-    
+
     font = pg.font.Font(None, 80)  # フォントを設定
     text = font.render("GAME OVER", True, (255, 255, 255))  # テキストを描画
     text_rect = text.get_rect()
@@ -102,6 +105,25 @@ def get_kk_img() -> dict[tuple[int, int], pg.Surface]:
     return kk_imgs  # 辞書を返す
 
 
+def calc_orientation(org: pg.Rect, dst: pg.Rect, current_xy: tuple[float, float]) -> tuple[float, float]:
+    """
+    追従型爆弾の向きを計算する関数
+    引数：
+        org: 爆弾のRect
+        dst: こうかとんのRect
+        current_xy: 現在の移動方向ベクトル
+    戻り値：爆弾の向き（x方向の速度, y方向の速度）
+    """
+    x_diff = dst.centerx - org.centerx  # x方向の距離
+    y_diff = dst.centery - org.centery  # y方向の距離
+
+    norm = math.sqrt(x_diff**2 + y_diff**2) # 距離の正規化
+    base = math.sqrt(50)  # 速度の基準値（50の平方根)
+    if norm < 300 :  #爆弾とこうかとんの距離が300未満の場合
+        return current_xy
+    return (x_diff / norm * base, y_diff / norm * base)  # 正規化した距離に基づいて速度を計算
+
+
 def main() -> None:
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -111,6 +133,7 @@ def main() -> None:
     kk_rct.center = 900, 400  # こうかとんの初期位置を設定
     screen.blit(bg_img, [0, 0])  # 背景を描画
     screen.blit(kk_dict[(0, 0)], kk_rct)  # こうかとんを描画
+
     # 爆弾の画像
     bb_imgs, bb_accs = init_bomb()  # 爆弾の画像と加速度を初期化
     bb_img = bb_imgs[0] # 初期の爆弾画像を設定
@@ -119,15 +142,14 @@ def main() -> None:
     bb_rct.centery = random.randint(0, HEIGHT)  # 爆弾の初期位置をランダムに設定
     vx = random.choice([-1, 1]) * random.randint(1, 5)  # 爆弾の速度をランダムに設定
     vy = random.choice([-1, 1]) * random.randint(1, 5)
-
+    current_xy = (vx, vy)  # 現在の爆弾の速度を保持する変数
     clock = pg.time.Clock()
     tmr = 0
     while True:
         for event in pg.event.get():
-            if event.type == pg.QUIT: 
+            if event.type == pg.QUIT:
                 return
-        screen.blit(bg_img, [0, 0]) 
-
+        screen.blit(bg_img, [0, 0])
         key_lst = pg.key.get_pressed()
         sum_mv = [0, 0]
         for key, mv in DELTA.items():
@@ -140,6 +162,8 @@ def main() -> None:
             kk_rct.move_ip(-sum_mv[0], -sum_mv[1])  # 画面外に出ないように元の位置に戻す  
         kk_img = kk_dict[tuple(sum_mv)]  # 移動方向に応じたこうかとんの画像を取得      
         screen.blit(kk_img, kk_rct)  # こうかとんを描画
+        current_xy = calc_orientation(bb_rct, kk_rct, current_xy)  # 爆弾の向きを計算
+        vx, vy = current_xy  # 計算した向きを速度に反映
         idx = min(tmr // 500,9)
         avx = vx * bb_accs[idx]
         avy = vy * bb_accs[idx]  # 爆弾の加速度を反映した速度を計算
