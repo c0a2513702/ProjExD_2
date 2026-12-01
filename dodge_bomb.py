@@ -78,14 +78,39 @@ def init_bomb() -> tuple[list[pg.Surface],list[int]]:
     return bb_imgs, bb_accs  # 爆弾Surfaceのリストと加速度のリストを返す
 
 
+def get_kk_img() -> dict[tuple[int, int], pg.Surface]:
+    """
+    移動方向ごとのこうかとん画像を返す関数
+    戻り値：向きと大きさのタプルをキー、Surfaceを値とする辞書
+    """
+    kk_img = pg.image.load("fig/3.png")  # こうかとんの画像を読み込み\
+    kk_img = pg.transform.flip(kk_img, True, False)  # 画像を左右反転
+    kk_imgs = {
+        (0,0):pg.transform.rotozoom(kk_img, 0, 0.9),  #キー押下がない場合
+        (+5,0):pg.transform.rotozoom(kk_img, 0, 0.9),  #右
+        (+5,-5):pg.transform.rotozoom(kk_img, 45, 0.9),  #右上
+        (0,-5):pg.transform.rotozoom(kk_img, 90, 0.9),  #上
+        (-5,-5):pg.transform.rotozoom(kk_img, 135, 0.9),  #左上
+        (-5,0):pg.transform.rotozoom(kk_img, 180, 0.9),  #左
+        (-5,+5):pg.transform.rotozoom(kk_img, 225, 0.9),  #左下
+        (0,+5):pg.transform.rotozoom(kk_img, 270, 0.9),  #下
+        (+5,+5):pg.transform.rotozoom(kk_img, 315, 0.9)  #右下
+    }  # 辞書に格納
+    kk_imgs[(-5,-5)] = pg.transform.flip(kk_imgs[(+5,-5)], True, False)  # 左上の画像を作成
+    kk_imgs[(-5,+5)] = pg.transform.flip(kk_imgs[(+5,+5)], True, False)  # 左下の画像を作成
+    kk_imgs[(-5,0)] = pg.transform.flip(kk_imgs[(+5,0)], True, False)  # 左の画像を作成
+    return kk_imgs  # 辞書を返す
+
+
 def main() -> None:
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
-    bg_img = pg.image.load("fig/pg_bg.jpg")
-    kk_img = pg.transform.rotozoom(pg.image.load("fig/3.png"), 0, 0.9)
-    kk_rct = kk_img.get_rect()
-    kk_rct.center = 300, 200
-
+    bg_img = pg.image.load("fig/pg_bg.jpg")  # 背景画像を読み込み
+    kk_dict = get_kk_img()  # こうかとんの画像を辞書に格納
+    kk_rct = kk_dict[(0, 0)].get_rect()
+    kk_rct.center = 900, 400  # こうかとんの初期位置を設定
+    screen.blit(bg_img, [0, 0])  # 背景を描画
+    screen.blit(kk_dict[(0, 0)], kk_rct)  # こうかとんを描画
     # 爆弾の画像
     bb_imgs, bb_accs = init_bomb()  # 爆弾の画像と加速度を初期化
     bb_img = bb_imgs[0] # 初期の爆弾画像を設定
@@ -112,8 +137,9 @@ def main() -> None:
         kk_rct.move_ip(sum_mv)
 
         if check_bound(kk_rct) != (True, True):
-            kk_rct.move_ip(-sum_mv[0], -sum_mv[1])  # 画面外に出ないように元の位置に戻す        
-        screen.blit(kk_img, kk_rct)
+            kk_rct.move_ip(-sum_mv[0], -sum_mv[1])  # 画面外に出ないように元の位置に戻す  
+        kk_img = kk_dict[tuple(sum_mv)]  # 移動方向に応じたこうかとんの画像を取得      
+        screen.blit(kk_img, kk_rct)  # こうかとんを描画
         idx = min(tmr // 500,9)
         avx = vx * bb_accs[idx]
         avy = vy * bb_accs[idx]  # 爆弾の加速度を反映した速度を計算
