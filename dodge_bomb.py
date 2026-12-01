@@ -73,6 +73,8 @@ def main():
         if not tate:  # 縦方向のはみ出し判定
             vy *= -1
         screen.blit(bb_img, bb_rct) # 爆弾の描画
+        if kk_rct.colliderect(bb_rct):  # こうかとんと爆弾の衝突判定
+            return
         pg.display.update()
         tmr += 1
         clock.tick(50)
