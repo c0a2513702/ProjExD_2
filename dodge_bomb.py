@@ -16,6 +16,7 @@ DELTA = {
     pg.K_RIGHT: (+5, 0),
 }
 
+
 def check_bound(rct) -> tuple[bool, bool]:
     """
     引数：こうかとんRect or 爆弾Rect
@@ -28,6 +29,7 @@ def check_bound(rct) -> tuple[bool, bool]:
     if rct.top < 0 or HEIGHT < rct.bottom:  # 縦方向のはみ出し判定
         tate = False
     return yoko, tate
+
 
 def game_over(screen: pg.Surface) -> None:
     """
@@ -60,21 +62,36 @@ def game_over(screen: pg.Surface) -> None:
     pg.display.update()  # 画面を更新
     time.sleep(5)  # 5秒間表示
 
-def main():
+
+def init_bomb() -> tuple[list[pg.Surface],list[int]]:
+    """
+    10段階の大きさの爆弾Surfaceと,加速度のリストを返す関数
+    戻り値：爆弾Surfaceのリスト,加速度のリスト
+    """
+    bb_imgs = []
+    for r in range(1, 11):
+        bb_img = pg.Surface((20*r, 20*r))  # 爆弾のSurfaceを作成
+        pg.draw.circle(bb_img, (255, 0, 0), (10*r, 10*r), 10*r)  # 爆弾の円を描画
+        bb_img.set_colorkey((0, 0, 0))  # 黒い部分を透明
+        bb_imgs.append(bb_img)  # 爆弾Surfaceをリストに追加
+    bb_accs = [a for a in range(1,11)] # 加速度のリストを作成
+    return bb_imgs, bb_accs  # 爆弾Surfaceのリストと加速度のリストを返す
+
+
+def main() -> None:
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
-    bg_img = pg.image.load("fig/pg_bg.jpg")    
+    bg_img = pg.image.load("fig/pg_bg.jpg")
     kk_img = pg.transform.rotozoom(pg.image.load("fig/3.png"), 0, 0.9)
     kk_rct = kk_img.get_rect()
     kk_rct.center = 300, 200
 
     # 爆弾の画像
-    bb_img = pg.Surface((20, 20))   # 爆弾の画像を作成
-    pg.draw.circle(bb_img, (255, 0, 0), (10, 10), 10)   # 爆弾の円を描画
-    bb_img.set_colorkey((0, 0, 0))  # 黒い部分を透明
+    bb_imgs, bb_accs = init_bomb()  # 爆弾の画像と加速度を初期化
+    bb_img = bb_imgs[0] # 初期の爆弾画像を設定
     bb_rct = bb_img.get_rect()  # 爆弾のRectを取得
     bb_rct.centerx = random.randint(0, WIDTH) 
-    bb_rct.centery = random.randint(0, HEIGHT) # 爆弾の初期位置をランダムに設定
+    bb_rct.centery = random.randint(0, HEIGHT)  # 爆弾の初期位置をランダムに設定
     vx = random.choice([-1, 1]) * random.randint(1, 5)  # 爆弾の速度をランダムに設定
     vy = random.choice([-1, 1]) * random.randint(1, 5)
 
@@ -97,7 +114,13 @@ def main():
         if check_bound(kk_rct) != (True, True):
             kk_rct.move_ip(-sum_mv[0], -sum_mv[1])  # 画面外に出ないように元の位置に戻す        
         screen.blit(kk_img, kk_rct)
-        bb_rct.move_ip(vx, vy)  # 爆弾の移動
+        idx = min(tmr // 500,9)
+        avx = vx * bb_accs[idx]
+        avy = vy * bb_accs[idx]  # 爆弾の加速度を反映した速度を計算
+        bb_img = bb_imgs[idx]  # 爆弾の画像を更新
+        bb_rct.width = bb_img.get_rect().width
+        bb_rct.height = bb_img.get_rect().height  # Rectの大きさも更新
+        bb_rct.move_ip(avx, avy)  # 爆弾の位置を更新
         yoko, tate = check_bound(bb_rct)
         if not yoko:  # 横方向のはみ出し判定
             vx *= -1
